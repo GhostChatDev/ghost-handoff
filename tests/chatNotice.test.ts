@@ -27,8 +27,11 @@ describe('sending without a key is a notice, not a failed request', () => {
     const hist = (await (await app.request('/api/history')).json()) as {
       messages: { role: string; text: string }[];
     };
-    expect(hist.messages).toHaveLength(1);
-    expect(hist.messages[0]).toMatchObject({ role: 'user', text: 'Hello before setup' });
+    // A failed send stores nothing: the text lives in the composer until a send succeeds,
+    // so retrying it can never duplicate the message in history.
+    expect(hist.messages).toHaveLength(0);
+    expect(hist.messages.map((m) => m.text)).toEqual([]);
+    expect(JSON.stringify(hist)).not.toContain('Hello before setup');
   });
 
   it('a real bad input is still a 400', async () => {

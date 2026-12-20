@@ -15,20 +15,21 @@ export function createDeskApp(opts: DeskOptions) {
   const store = new DeskStore(opts.dataDir);
   const app = new Hono();
 
-  // Guard against other web pages using this server (CSRF): a write must come
-  // from our own screen. Foreign Origin is refused; writes must be JSON, which
-  // a cross-site form or text/plain fetch cannot send without a CORS preflight.
+  // Guard against other web pages using this server (CSRF / DNS rebinding):
+  // a write must come from our own screen. The Origin must itself be a loopback
+  // address (never trust the Host header — a rebinding page controls it), and
+  // writes must be JSON, which a cross-site form or text/plain fetch cannot send.
+  const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
   app.use('/api/*', async (c, next) => {
     const origin = c.req.header('origin');
     if (origin) {
-      let sameHost = false;
+      let local = false;
       try {
-        const reqHost = c.req.header('host') ?? new URL(c.req.url).host;
-        sameHost = new URL(origin).hostname === reqHost.split(':')[0];
+        local = LOOPBACK.has(new URL(origin).hostname);
       } catch {
-        sameHost = false;
+        local = false;
       }
-      if (!sameHost) return c.json({ error: 'Requests from other sites are not allowed.' }, 403);
+      if (!local) return c.json({ error: 'Requests from other sites are not allowed.' }, 403);
     }
     if (c.req.method !== 'GET' && c.req.method !== 'HEAD') {
       const ct = (c.req.header('content-type') ?? '').toLowerCase();
@@ -147,8 +148,8 @@ export function createDeskApp(opts: DeskOptions) {
     if (message.length > MAX_MESSAGE) {
       return c.json({ error: `Messages are limited to ${MAX_MESSAGE} characters.` }, 400);
     }
-    // Keep what the person wrote even when the agent can't answer, so a failed send is not lost.
-    store.append({ role: 'user', text: message, at: Date.now() });
+    // Store only a completed exchange: a failed send must not leave a copy in
+    // history, or retrying the restored text would show the message twice.
     const key = vault.getSecret();
     if (!key) {
       // A missing key is an expected setup state, not a failed request: answer 200
@@ -159,6 +160,7 @@ export function createDeskApp(opts: DeskOptions) {
     if (!result.ok) {
       return c.json({ error: result.error, kind: result.kind }, 502);
     }
+    store.append({ role: 'user', text: message, at: Date.now() });
     store.append({ role: 'agent', text: result.reply, at: Date.now() });
     return c.json({ reply: result.reply });
   });

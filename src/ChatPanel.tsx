@@ -30,17 +30,20 @@ export function ChatPanel() {
     setSending(true);
     setSendError(null);
     setDraft('');
-    setMessages((m) => [...(m ?? []), { role: 'user', text, at: Date.now() }]);
+    const base = messages ?? [];
+    setMessages([...base, { role: 'user', text, at: Date.now() }]);
     try {
       const r = await api.chat(text);
       if (r.reply !== undefined) {
-        setMessages((m) => [...(m ?? []), { role: 'agent', text: r.reply as string, at: Date.now() }]);
+        setMessages([...base, { role: 'user', text, at: Date.now() }, { role: 'agent', text: r.reply, at: Date.now() }]);
       } else {
         setSendError(r.error ?? 'The agent did not answer. Try again.');
-        setDraft(text); // put the text back so nothing must be retyped
+        setMessages(base); // the failed bubble comes back out; the text returns to the box
+        setDraft(text);
       }
     } catch (e) {
       setSendError((e as Error).message);
+      setMessages(base);
       setDraft(text);
     } finally {
       setSending(false);

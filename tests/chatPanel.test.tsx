@@ -88,5 +88,7 @@ describe('step 4: chat screen states', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
     await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('No API key'));
     expect(box.value).toBe('A long thought I do not want to retype');
+    // the failed bubble is removed from the list, so a retry cannot show it twice
+    expect(screen.queryByText('A long thought I do not want to retype', { selector: '.msg' })).toBeNull();
   });
 });
