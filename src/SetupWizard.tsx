@@ -30,9 +30,16 @@ export function SetupWizard({ status, step, onStep, onStatus, onDone }: Props) {
     <section className="card" aria-label="First-run setup">
       <div className="steps">
         {STEP_NAMES.map((n, i) => (
-          <span key={n} className={i === step ? 'on' : ''}>
+          <button
+            key={n}
+            type="button"
+            className={i === step ? 'on' : ''}
+            aria-current={i === step ? 'step' : undefined}
+            disabled={busy}
+            onClick={() => onStep(i)}
+          >
             {i + 1}. {n}
-          </span>
+          </button>
         ))}
       </div>
       <h2>Set up your agent</h2>
