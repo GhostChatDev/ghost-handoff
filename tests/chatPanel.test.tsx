@@ -76,6 +76,36 @@ describe('step 4: chat screen states', () => {
     await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('store broken'));
   });
 
+  it('a send made while history is still loading keeps both the old history and the new exchange', async () => {
+    let releaseHistory!: (r: Response) => void;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) => {
+        const path = String(url).split('?')[0];
+        const ok = (b: unknown) =>
+          new Response(JSON.stringify(b), { status: 200, headers: { 'content-type': 'application/json' } });
+        if (path === '/api/history') return new Promise<Response>((r) => (releaseHistory = r));
+        if (path === '/api/chat') return Promise.resolve(ok({ reply: 'Echo: early bird' }));
+        throw new Error(`no route ${path}`);
+      }),
+    );
+    render(<ChatPanel />);
+    expect(screen.getByText(/Loading history/i)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText(/Your message/i), { target: { value: 'early bird' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() => expect(screen.getByText('Echo: early bird')).toBeTruthy());
+    // the late history arrives: it must not wipe the new exchange
+    releaseHistory(
+      new Response(JSON.stringify({ messages: [{ role: 'agent', text: 'Older saved reply', at: 1 }] }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      }),
+    );
+    await waitFor(() => expect(screen.getByText('Older saved reply')).toBeTruthy());
+    expect(screen.getByText('early bird')).toBeTruthy();
+    expect(screen.getByText('Echo: early bird')).toBeTruthy();
+  });
+
   it('a failed send puts the text back in the box so nothing must be retyped', async () => {
     mockFetch({
       '/api/history': () => ({ body: { messages: [] } }),

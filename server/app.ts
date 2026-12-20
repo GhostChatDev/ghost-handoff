@@ -21,6 +21,15 @@ export function createDeskApp(opts: DeskOptions) {
   // writes must be JSON, which a cross-site form or text/plain fetch cannot send.
   const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
   app.use('/api/*', async (c, next) => {
+    // Reads carry no Origin, so the Host itself must be loopback: a rebinding
+    // page reaches us under its own hostname and is refused on every route.
+    const host = c.req.header('host');
+    if (host) {
+      const hostname = host.startsWith('[') ? host.slice(0, host.indexOf(']') + 1) : host.split(':')[0];
+      if (!LOOPBACK.has(hostname)) {
+        return c.json({ error: 'This server only answers on localhost.' }, 403);
+      }
+    }
     const origin = c.req.header('origin');
     if (origin) {
       let local = false;

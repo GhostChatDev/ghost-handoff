@@ -13,7 +13,10 @@ export function ChatPanel() {
     let live = true;
     api
       .history()
-      .then((r) => live && setMessages(r.messages))
+      .then((r) => {
+        // Merge, never replace: a send made while history was loading must survive.
+        if (live) setMessages((m) => [...r.messages, ...(m ?? [])]);
+      })
       .catch((e: Error) => live && setLoadError(e.message));
     return () => {
       live = false;
@@ -30,20 +33,20 @@ export function ChatPanel() {
     setSending(true);
     setSendError(null);
     setDraft('');
-    const base = messages ?? [];
-    setMessages([...base, { role: 'user', text, at: Date.now() }]);
+    setMessages((m) => [...(m ?? []), { role: 'user', text, at: Date.now() }]);
     try {
       const r = await api.chat(text);
-      if (r.reply !== undefined) {
-        setMessages([...base, { role: 'user', text, at: Date.now() }, { role: 'agent', text: r.reply, at: Date.now() }]);
+      const reply = r.reply;
+      if (reply !== undefined) {
+        setMessages((m) => [...(m ?? []), { role: 'agent', text: reply, at: Date.now() }]);
       } else {
         setSendError(r.error ?? 'The agent did not answer. Try again.');
-        setMessages(base); // the failed bubble comes back out; the text returns to the box
+        setMessages((m) => (m ?? []).slice(0, -1)); // drop only the failed bubble (always last)
         setDraft(text);
       }
     } catch (e) {
       setSendError((e as Error).message);
-      setMessages(base);
+      setMessages((m) => (m ?? []).slice(0, -1));
       setDraft(text);
     } finally {
       setSending(false);
