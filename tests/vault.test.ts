@@ -93,4 +93,12 @@ describe('step 2: secret store', () => {
       expect(res.status).toBe(400);
     }
   });
+
+  it('a short env key is never shown whole: the mask hides all of it', async () => {
+    const list = await json(await app('abcd').request('/api/status'));
+    expect(list.maskedKey).not.toContain('abcd');
+    const list7 = await json(await app('abcdefg').request('/api/status'));
+    expect(String(list7.maskedKey)).not.toBe('…defg');
+    expect(String(list7.maskedKey)).toContain('efg');
+  });
 });

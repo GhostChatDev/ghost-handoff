@@ -1,21 +1,9 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createDeskApp } from '../server/app';
 import { startFakeAgent } from './helpers/fakeAgent';
-
-let fake: Awaited<ReturnType<typeof startFakeAgent>>;
-let dir: string;
-
-beforeAll(async () => {
-  fake = await startFakeAgent('right-key-1234');
-  dir = mkdtempSync(join(tmpdir(), 'desk-kept-'));
-});
-afterAll(async () => {
-  await fake.close();
-  rmSync(dir, { recursive: true, force: true });
-});
 
 async function send(app: ReturnType<typeof createDeskApp>, message: string) {
   return app.request('/api/chat', {
@@ -28,6 +16,18 @@ async function send(app: ReturnType<typeof createDeskApp>, message: string) {
 type Hist = { messages: { role: string; text: string }[] };
 
 describe('a failed send keeps what the person wrote', () => {
+  let dir: string;
+  let fake: Awaited<ReturnType<typeof startFakeAgent>>;
+
+  beforeEach(async () => {
+    fake = await startFakeAgent('right-key-1234');
+    dir = mkdtempSync(join(tmpdir(), 'desk-kept-'));
+  });
+  afterEach(async () => {
+    await fake.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
   it('no key: error is shown, the message is still in history after a restart', async () => {
     const first = createDeskApp({ dataDir: dir, env: { baseUrl: fake.url } });
     const res = await send(first, 'Typed with no key');
@@ -43,6 +43,6 @@ describe('a failed send keeps what the person wrote', () => {
     const app = createDeskApp({ dataDir: dir, env: { key: 'wrong-key', baseUrl: fake.url } });
     expect((await send(app, 'Typed with wrong key')).status).toBe(502);
     const hist = (await (await app.request('/api/history')).json()) as Hist;
-    expect(hist.messages.map((m) => m.text)).toEqual(['Typed with no key', 'Typed with wrong key']);
+    expect(hist.messages.map((m) => m.text)).toEqual(['Typed with wrong key']);
   });
 });
