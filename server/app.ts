@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { KeyVault } from './vault';
-import { sendToAgent } from './relay';
+import { DeskStore } from './store';
+import { sendToAgent, checkConnection } from './relay';
 
 export type DeskOptions = {
   dataDir: string;
@@ -11,7 +12,27 @@ const MAX_MESSAGE = 4000;
 
 export function createDeskApp(opts: DeskOptions) {
   const vault = new KeyVault(opts.dataDir, opts.env);
+  const store = new DeskStore(opts.dataDir);
   const app = new Hono();
+
+  app.get('/api/history', (c) => c.json({ messages: store.messages() }));
+
+  app.get('/api/setup', (c) => c.json({ step: store.setupStep() }));
+
+  app.post('/api/setup', async (c) => {
+    let body: unknown;
+    try {
+      body = await c.req.json();
+    } catch {
+      return c.json({ error: 'Send JSON with a "step" number.' }, 400);
+    }
+    const step = (body as { step?: unknown })?.step;
+    if (typeof step !== 'number' || !Number.isInteger(step) || step < 0 || step > 4) {
+      return c.json({ error: 'Step must be a whole number from 0 to 4.' }, 400);
+    }
+    store.setSetupStep(step);
+    return c.json({ step });
+  });
 
   app.get('/api/keys', (c) => c.json(vault.summary()));
 
@@ -37,6 +58,57 @@ export function createDeskApp(opts: DeskOptions) {
 
   app.get('/api/status', (c) => c.json(vault.summary()));
 
+  // Keyless reachability probe for the wizard's "check" step (before a key exists).
+  app.post('/api/probe', async (c) => {
+    const cfg = vault.getConfig();
+    try {
+      const res = await fetch(`${cfg.baseUrl.replace(/\/$/, '')}/models`, {
+        signal: AbortSignal.timeout(10_000),
+      });
+      return c.json({
+        ok: true,
+        message:
+          res.status === 401 || res.status === 403
+            ? 'Endpoint reachable. It asks for a key — add yours in the next step.'
+            : 'Endpoint reachable and answering.',
+      });
+    } catch {
+      return c.json({
+        ok: false,
+        error: 'Could not reach that address. Check the URL and your connection.',
+      });
+    }
+  });
+
+  app.post('/api/config', async (c) => {
+    let body: unknown;
+    try {
+      body = await c.req.json();
+    } catch {
+      return c.json({ error: 'Send JSON with baseUrl and/or model.' }, 400);
+    }
+    const { baseUrl, model } = (body ?? {}) as { baseUrl?: unknown; model?: unknown };
+    if (baseUrl !== undefined) {
+      if (typeof baseUrl !== 'string' || baseUrl.length > 300 || !/^https?:\/\//.test(baseUrl)) {
+        return c.json({ error: 'The address must start with http:// or https:// (max 300 chars).' }, 400);
+      }
+    }
+    if (model !== undefined && (typeof model !== 'string' || model.length === 0 || model.length > 100)) {
+      return c.json({ error: 'The model name must be 1 to 100 characters.' }, 400);
+    }
+    vault.setConfig({ baseUrl: baseUrl as string | undefined, model: model as string | undefined });
+    return c.json(vault.summary());
+  });
+
+  app.post('/api/check', async (c) => {
+    const key = vault.getSecret();
+    if (!key) {
+      return c.json({ ok: false, error: 'No API key saved yet. Add one first.' });
+    }
+    const result = await checkConnection(vault.getConfig(), key);
+    return c.json(result);
+  });
+
   app.post('/api/chat', async (c) => {
     let body: unknown;
     try {
@@ -59,6 +131,8 @@ export function createDeskApp(opts: DeskOptions) {
     if (!result.ok) {
       return c.json({ error: result.error, kind: result.kind }, 502);
     }
+    store.append({ role: 'user', text: message, at: Date.now() });
+    store.append({ role: 'agent', text: result.reply, at: Date.now() });
     return c.json({ reply: result.reply });
   });
 

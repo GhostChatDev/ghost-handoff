@@ -15,13 +15,27 @@ Multiple servers, multiple agents, scheduled tasks, desktop app, accounts, or ru
 - Vitest — tests
 - A JSON file — storage for one user on one machine
 
-## Getting started (once built)
+## Getting started
+One command after cloning (needs Node 22+):
 ```sh
-npm install
-cp .env.example .env   # put YOUR_API_KEY here, server-side only
-npm run dev
+npm install && npm run dev
 ```
-Then open the local address, paste a key in setup, tap Check, and send a message.
+Open http://localhost:5173 — the setup wizard walks you through: choose endpoint →
+check reachability → paste your key → check connection → chat. The key is saved on
+the server; the page only ever shows its last 4 characters.
+
+Optional: `cp .env.example .env` to preset the endpoint, model or a server-side key.
+
+Production-style run (one server serves the built screen):
+```sh
+npm run build && npm start   # http://localhost:3001
+```
+
+Tests and checks:
+```sh
+npm test        # Vitest: relay, vault, check, chat UI, wizard, history
+npm run typecheck && npm run lint && npm run build
+```
 
 ## Safety
 - Keys live on the server only: never in the browser, logs or git.
@@ -34,3 +48,6 @@ Riskiest first: the AI call → the key vault → connection check → chat scre
 
 ## Origin and licence
 Original work. Built after studying the OpenHands Agent Canvas repository (MIT) for general ideas only — no code, names or assets copied. The ideas taken and why they are general techniques are listed in plan.md. Not legal advice.
+
+---
+<img src="https://ghostchat.tech/icons/ghost-code-dev.png" width="20" height="20" alt="" align="top"> Built by [Ghost Code Dev](https://ghostchat.tech)
