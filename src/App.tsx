@@ -32,7 +32,9 @@ export function App() {
 
   function moveStep(n: number) {
     setStep(n);
-    void api.setSetup(n).catch(() => undefined);
+    api.setSetup(n).catch((e: Error) =>
+      setCheckNote({ ok: false, text: `Could not save your setup step: ${e.message}. It may jump back after a reload.` }),
+    );
   }
 
   async function checkNow() {
@@ -91,7 +93,7 @@ export function App() {
         </div>
       </header>
       {checkNote && (
-        <div className={`note ${checkNote.ok ? 'ok' : 'err'}`} role="status">
+        <div className={`note ${checkNote.ok ? 'ok' : 'err'}`} role={checkNote.ok ? 'status' : 'alert'}>
           {checkNote.text}
         </div>
       )}

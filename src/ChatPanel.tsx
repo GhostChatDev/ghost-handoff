@@ -37,9 +37,11 @@ export function ChatPanel() {
         setMessages((m) => [...(m ?? []), { role: 'agent', text: r.reply as string, at: Date.now() }]);
       } else {
         setSendError(r.error ?? 'The agent did not answer. Try again.');
+        setDraft(text); // put the text back so nothing must be retyped
       }
     } catch (e) {
       setSendError((e as Error).message);
+      setDraft(text);
     } finally {
       setSending(false);
     }
