@@ -34,7 +34,8 @@ label { display: block; font-size: 13px; color: var(--muted); margin: 12px 0 4px
 .note.ok { border-color: var(--success); color: var(--success); }
 .note.err { border-color: var(--danger); color: var(--danger); }
 .note.load { color: var(--muted); }
-.messages { display: flex; flex-direction: column; gap: 10px; min-height: 180px; }
+.messages { display: flex; flex-direction: column; gap: 10px; min-height: 180px; flex: 1; }
+.shell > section[aria-label='Chat'] { flex: 1; display: flex; flex-direction: column; }
 .msg { max-width: 85%; padding: 10px 14px; border-radius: var(--radius); white-space: pre-wrap; overflow-wrap: anywhere; }
 .msg.user { align-self: flex-end; background: var(--accent); color: var(--accent-text); }
 .msg.agent { align-self: flex-start; background: var(--bg); border: 1px solid var(--border); }
