@@ -123,6 +123,8 @@ export function createDeskApp(opts: DeskOptions) {
     if (message.length > MAX_MESSAGE) {
       return c.json({ error: `Messages are limited to ${MAX_MESSAGE} characters.` }, 400);
     }
+    // Keep what the person wrote even when the agent can't answer, so a failed send is not lost.
+    store.append({ role: 'user', text: message, at: Date.now() });
     const key = vault.getSecret();
     if (!key) {
       return c.json({ error: 'No API key saved yet. Add one in setup first.' }, 400);
@@ -131,7 +133,6 @@ export function createDeskApp(opts: DeskOptions) {
     if (!result.ok) {
       return c.json({ error: result.error, kind: result.kind }, 502);
     }
-    store.append({ role: 'user', text: message, at: Date.now() });
     store.append({ role: 'agent', text: result.reply, at: Date.now() });
     return c.json({ reply: result.reply });
   });
