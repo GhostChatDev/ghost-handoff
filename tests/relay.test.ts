@@ -68,8 +68,9 @@ describe('step 1: message relay', () => {
 
   it('without any key it asks for one instead of calling out', async () => {
     const res = await post('Hello', app(undefined));
-    expect(res.status).toBe(400);
-    const body = (await res.json()) as { error: string };
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { ok: boolean; error: string };
+    expect(body.ok).toBe(false);
     expect(body.error).toMatch(/key/i);
   });
 });

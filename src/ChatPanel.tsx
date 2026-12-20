@@ -32,8 +32,12 @@ export function ChatPanel() {
     setDraft('');
     setMessages((m) => [...(m ?? []), { role: 'user', text, at: Date.now() }]);
     try {
-      const { reply } = await api.chat(text);
-      setMessages((m) => [...(m ?? []), { role: 'agent', text: reply, at: Date.now() }]);
+      const r = await api.chat(text);
+      if (r.reply !== undefined) {
+        setMessages((m) => [...(m ?? []), { role: 'agent', text: r.reply as string, at: Date.now() }]);
+      } else {
+        setSendError(r.error ?? 'The agent did not answer. Try again.');
+      }
     } catch (e) {
       setSendError((e as Error).message);
     } finally {

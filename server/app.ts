@@ -127,7 +127,9 @@ export function createDeskApp(opts: DeskOptions) {
     store.append({ role: 'user', text: message, at: Date.now() });
     const key = vault.getSecret();
     if (!key) {
-      return c.json({ error: 'No API key saved yet. Add one in setup first.' }, 400);
+      // A missing key is an expected setup state, not a failed request: answer 200
+      // with ok:false so the screen shows a plain notice and no console error.
+      return c.json({ ok: false, error: 'No API key saved yet. Add one in setup first.' });
     }
     const result = await sendToAgent(vault.getConfig(), key, message);
     if (!result.ok) {

@@ -26,7 +26,8 @@ export const api = {
     call<Status>('/api/config', { method: 'POST', body: JSON.stringify({ baseUrl, model }) }),
   probe: () => call<{ ok: boolean; message?: string; error?: string }>('/api/probe', { method: 'POST' }),
   check: () => call<{ ok: boolean; message?: string; error?: string }>('/api/check', { method: 'POST' }),
-  chat: (message: string) => call<{ reply: string }>('/api/chat', { method: 'POST', body: JSON.stringify({ message }) }),
+  chat: (message: string) =>
+    call<{ reply?: string; ok?: boolean; error?: string }>('/api/chat', { method: 'POST', body: JSON.stringify({ message }) }),
   history: () => call<{ messages: ChatMessage[] }>('/api/history'),
   setup: () => call<{ step: number }>('/api/setup'),
   setSetup: (step: number) => call<{ step: number }>('/api/setup', { method: 'POST', body: JSON.stringify({ step }) }),

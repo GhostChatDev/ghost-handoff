@@ -30,7 +30,9 @@ type Hist = { messages: { role: string; text: string }[] };
 describe('a failed send keeps what the person wrote', () => {
   it('no key: error is shown, the message is still in history after a restart', async () => {
     const first = createDeskApp({ dataDir: dir, env: { baseUrl: fake.url } });
-    expect((await send(first, 'Typed with no key')).status).toBe(400);
+    const res = await send(first, 'Typed with no key');
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { ok: boolean }).ok).toBe(false);
     const second = createDeskApp({ dataDir: dir, env: { baseUrl: fake.url } });
     const hist = (await (await second.request('/api/history')).json()) as Hist;
     expect(hist.messages).toHaveLength(1);
