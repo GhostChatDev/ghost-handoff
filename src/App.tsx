@@ -20,7 +20,9 @@ export function App() {
         if (!live) return;
         setStatus(s);
         setStep(w.step);
-        setShowSetup(w.step < SETUP_DONE);
+        // "?setup=1" always opens the wizard, even after setup was finished once.
+        const forceSetup = new URLSearchParams(location.search).has('setup');
+        setShowSetup(w.step < SETUP_DONE || forceSetup);
       })
       .catch((e: Error) => live && setLoadError(e.message));
     return () => {
