@@ -15,11 +15,15 @@ export const DEFAULT_MODEL = 'gpt-4o-mini';
 export class KeyVault {
   private file: string;
   private data: VaultFile;
+  // "Forget key" also stops using the env key until a new one is saved or the server restarts.
+  private envKeyIgnored = false;
 
   constructor(
     dataDir: string,
     private env: { key?: string; baseUrl?: string; model?: string },
   ) {
+    // The untouched .env.example placeholder is not a key.
+    if (this.env.key === 'YOUR_API_KEY') this.env = { ...this.env, key: undefined };
     mkdirSync(dataDir, { recursive: true });
     this.file = join(dataDir, 'vault.json');
     this.data = existsSync(this.file)
@@ -33,7 +37,7 @@ export class KeyVault {
 
   /** The real key, for server-side calls to the AI only. Never sent out. */
   getSecret(): string | undefined {
-    return this.data.apiKey || this.env.key || undefined;
+    return this.data.apiKey || (this.envKeyIgnored ? undefined : this.env.key) || undefined;
   }
 
   getConfig(): DeskConfig {
@@ -51,11 +55,13 @@ export class KeyVault {
 
   saveKey(key: string) {
     this.data.apiKey = key;
+    this.envKeyIgnored = false;
     this.save();
   }
 
   deleteKey() {
     delete this.data.apiKey;
+    this.envKeyIgnored = true;
     this.save();
   }
 

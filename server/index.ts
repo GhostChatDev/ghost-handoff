@@ -1,22 +1,19 @@
 import { serve } from '@hono/node-server';
 import { serveStatic } from '@hono/node-server/serve-static';
-import { readFileSync, existsSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { createDeskApp } from './app';
+import { loadEnvFile } from './env';
 
-// Minimal .env loader: server-side only, never exposed to the browser.
-if (existsSync('.env')) {
-  for (const line of readFileSync('.env', 'utf8').split('\n')) {
-    const m = line.match(/^\s*([A-Z_]+)\s*=\s*(.*)\s*$/);
-    if (m && process.env[m[1]] === undefined) process.env[m[1]] = m[2];
-  }
-}
+// Server-side secrets only, never exposed to the browser.
+const fileEnv = loadEnvFile('.env');
+const pick = (name: string) => process.env[name] ?? fileEnv[name];
 
 const app = createDeskApp({
-  dataDir: process.env.AGENT_DATA_DIR ?? './data',
+  dataDir: pick('AGENT_DATA_DIR') ?? './data',
   env: {
-    key: process.env.AGENT_API_KEY,
-    baseUrl: process.env.AGENT_BASE_URL,
-    model: process.env.AGENT_MODEL,
+    key: pick('AGENT_API_KEY'),
+    baseUrl: pick('AGENT_BASE_URL'),
+    model: pick('AGENT_MODEL'),
   },
 });
 

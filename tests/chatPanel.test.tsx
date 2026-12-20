@@ -75,4 +75,18 @@ describe('step 4: chat screen states', () => {
     render(<ChatPanel />);
     await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('store broken'));
   });
+
+  it('a failed send puts the text back in the box so nothing must be retyped', async () => {
+    mockFetch({
+      '/api/history': () => ({ body: { messages: [] } }),
+      '/api/chat': () => ({ body: { ok: false, error: 'No API key saved yet. Add one in setup first.' } }),
+    });
+    render(<ChatPanel />);
+    await waitFor(() => expect(screen.getByText(/No messages yet/i)).toBeTruthy());
+    const box = screen.getByLabelText(/Your message/i) as HTMLTextAreaElement;
+    fireEvent.change(box, { target: { value: 'A long thought I do not want to retype' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('No API key'));
+    expect(box.value).toBe('A long thought I do not want to retype');
+  });
 });

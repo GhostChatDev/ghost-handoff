@@ -57,4 +57,28 @@ describe('the wizard step survives a page reload (real App, remembering server)'
     await waitFor(() => expect(screen.getByLabelText('API key')).toBeTruthy());
     expect(screen.getByRole('button', { name: '3. Key' }).getAttribute('aria-current')).toBe('step');
   });
+
+  it('shows an error when the step cannot be saved, instead of silently losing it', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        const path = String(url).split('?')[0];
+        const ok = (b: unknown) =>
+          new Response(JSON.stringify(b), { status: 200, headers: { 'content-type': 'application/json' } });
+        if (path === '/api/status')
+          return ok({ hasKey: false, maskedKey: null, keySource: 'none', baseUrl: 'https://api.example.com/v1', model: 'm' });
+        if (path === '/api/history') return ok({ messages: [] });
+        if (path === '/api/setup' && init?.method === 'POST')
+          return new Response(JSON.stringify({ error: 'disk full' }), { status: 500, headers: { 'content-type': 'application/json' } });
+        if (path === '/api/setup') return ok({ step: 0 });
+        throw new Error(`no route ${path}`);
+      }),
+    );
+    render(<App />);
+    await waitFor(() => expect(screen.getByRole('button', { name: '2. Check' })).toBeTruthy());
+    fireEvent.click(screen.getByRole('button', { name: '2. Check' }));
+    await waitFor(() =>
+      expect(screen.getByRole('alert').textContent).toMatch(/could not save your setup step/i),
+    );
+  });
 });
