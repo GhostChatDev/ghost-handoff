@@ -14,9 +14,19 @@ export class DeskStore {
   constructor(dataDir: string) {
     mkdirSync(dataDir, { recursive: true });
     this.file = join(dataDir, 'desk.json');
-    this.data = existsSync(this.file)
-      ? (JSON.parse(readFileSync(this.file, 'utf8')) as StoreFile)
-      : { messages: [], setupStep: 0 };
+    this.data = { messages: [], setupStep: 0 };
+    if (existsSync(this.file)) {
+      try {
+        const parsed = JSON.parse(readFileSync(this.file, 'utf8')) as Partial<StoreFile> | null;
+        if (parsed && Array.isArray(parsed.messages)) {
+          this.data = { messages: parsed.messages, setupStep: Number(parsed.setupStep) || 0 };
+        } else {
+          console.warn('desk.json was unreadable; starting with empty history.');
+        }
+      } catch {
+        console.warn('desk.json was corrupted; starting with empty history.');
+      }
+    }
   }
 
   private save() {

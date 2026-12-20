@@ -26,9 +26,16 @@ export class KeyVault {
     if (this.env.key === 'YOUR_API_KEY') this.env = { ...this.env, key: undefined };
     mkdirSync(dataDir, { recursive: true });
     this.file = join(dataDir, 'vault.json');
-    this.data = existsSync(this.file)
-      ? (JSON.parse(readFileSync(this.file, 'utf8')) as VaultFile)
-      : {};
+    this.data = {};
+    if (existsSync(this.file)) {
+      try {
+        const parsed = JSON.parse(readFileSync(this.file, 'utf8')) as VaultFile | null;
+        if (parsed && typeof parsed === 'object') this.data = parsed;
+        else console.warn('vault.json was unreadable; starting without a saved key.');
+      } catch {
+        console.warn('vault.json was corrupted; starting without a saved key.');
+      }
+    }
   }
 
   private save() {
