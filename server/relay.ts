@@ -34,7 +34,7 @@ function isFailure(v: Response | RelayFailure): v is RelayFailure {
   return !(v instanceof Response);
 }
 
-async function failureFrom(res: Response): Promise<RelayFailure> {
+async function failureFrom(res: Response, key: string): Promise<RelayFailure> {
   if (res.status === 401 || res.status === 403) {
     return { kind: 'wrong-key', error: 'The AI service rejected the key. Check it and save again.' };
   }
@@ -45,7 +45,9 @@ async function failureFrom(res: Response): Promise<RelayFailure> {
   } catch {
     /* non-JSON error body: keep the generic message */
   }
-  // Upstream messages can quote the key back; strip anything key-shaped.
+  // Upstream messages can quote the key back: strip the actual saved key first
+  // (any format), then anything else key-shaped.
+  if (key.length >= 8) detail = detail.split(key).join('…');
   detail = detail.replace(/sk-[A-Za-z0-9_-]+/g, '…').slice(0, 200);
   return {
     kind: 'bad-reply',
@@ -67,7 +69,7 @@ export async function sendToAgent(
     }),
   });
   if (isFailure(res)) return { ok: false, ...res };
-  if (!res.ok) return { ok: false, ...(await failureFrom(res)) };
+  if (!res.ok) return { ok: false, ...(await failureFrom(res, key)) };
   try {
     const body = (await res.json()) as {
       choices?: { message?: { content?: string } }[];
@@ -94,6 +96,6 @@ export async function checkConnection(
       error: 'Connected, but the key was rejected. Save a valid key.',
     };
   }
-  if (!res.ok) return { ok: false, ...(await failureFrom(res)) };
+  if (!res.ok) return { ok: false, ...(await failureFrom(res, key)) };
   return { ok: true, message: 'Connected. The endpoint answered and the key was accepted.' };
 }

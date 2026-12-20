@@ -110,6 +110,7 @@ describe('step 5: first-run wizard', () => {
     // reload keeps the right step (server remembered it)
     const kept = (await (await fetch('/api/setup')).json()) as { step: number };
     expect(kept.step).toBe(3);
+    // The real reload proof (App remount against a remembering server) is in tests/wizardReload.test.tsx.
   });
 
   it('shows a clear error when a step fails', async () => {

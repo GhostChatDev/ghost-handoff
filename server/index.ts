@@ -27,6 +27,7 @@ if (existsSync('dist/index.html')) {
 }
 
 const port = Number(process.env.PORT ?? 3001);
-serve({ fetch: app.fetch, port }, () => {
+// Local tool for one person on one machine: do not accept connections from other devices.
+serve({ fetch: app.fetch, port, hostname: '127.0.0.1' }, () => {
   console.log(`Agent Desk server on http://localhost:${port}`);
 });

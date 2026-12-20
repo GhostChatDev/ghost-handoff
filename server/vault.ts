@@ -72,5 +72,7 @@ export class KeyVault {
 }
 
 export function maskKey(key: string): string {
-  return `…${key.slice(-4)}`;
+  // Never reveal more than half of a short key; a key of 4 or fewer chars is fully hidden.
+  const shown = Math.min(4, Math.floor(key.length / 2));
+  return shown === 0 ? '…' : `…${key.slice(-shown)}`;
 }

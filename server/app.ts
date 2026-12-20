@@ -15,6 +15,30 @@ export function createDeskApp(opts: DeskOptions) {
   const store = new DeskStore(opts.dataDir);
   const app = new Hono();
 
+  // Guard against other web pages using this server (CSRF): a write must come
+  // from our own screen. Foreign Origin is refused; writes must be JSON, which
+  // a cross-site form or text/plain fetch cannot send without a CORS preflight.
+  app.use('/api/*', async (c, next) => {
+    const origin = c.req.header('origin');
+    if (origin) {
+      let sameHost = false;
+      try {
+        const reqHost = c.req.header('host') ?? new URL(c.req.url).host;
+        sameHost = new URL(origin).hostname === reqHost.split(':')[0];
+      } catch {
+        sameHost = false;
+      }
+      if (!sameHost) return c.json({ error: 'Requests from other sites are not allowed.' }, 403);
+    }
+    if (c.req.method !== 'GET' && c.req.method !== 'HEAD') {
+      const ct = (c.req.header('content-type') ?? '').toLowerCase();
+      if (ct && !ct.startsWith('application/json')) {
+        return c.json({ error: 'Writes must be JSON (content-type: application/json).' }, 403);
+      }
+    }
+    await next();
+  });
+
   app.get('/api/history', (c) => c.json({ messages: store.messages() }));
 
   app.get('/api/setup', (c) => c.json({ step: store.setupStep() }));

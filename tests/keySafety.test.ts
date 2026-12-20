@@ -13,7 +13,8 @@ beforeAll(async () => {
   fake = await startFakeAgent(KEY);
   dir = mkdtempSync(join(tmpdir(), 'desk-guard-'));
 });
-afterAll(() => {
+afterAll(async () => {
+  await fake.close();
   rmSync(dir, { recursive: true, force: true });
 });
 
